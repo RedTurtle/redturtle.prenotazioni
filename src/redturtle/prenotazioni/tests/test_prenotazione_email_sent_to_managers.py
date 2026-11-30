@@ -8,6 +8,8 @@ from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID
 from redturtle.prenotazioni.adapters.booker import IBooker
 from redturtle.prenotazioni.testing import REDTURTLE_PRENOTAZIONI_FUNCTIONAL_TESTING
+from redturtle.prenotazioni.tests.helpers import get_ics_attachment
+from redturtle.prenotazioni.tests.helpers import get_mail_body
 from zope.interface import implementer
 from zope.interface.interfaces import IObjectEvent
 
@@ -95,7 +97,7 @@ class TestEmailToManagers(unittest.TestCase):
         self.assertIn(expected, "".join([i for i in mail.values()]))
         self.assertIn(
             "Go to the booking to see more details and manage it",
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
     def test_email_sent_to_managers_has_ical(self):
@@ -109,10 +111,8 @@ class TestEmailToManagers(unittest.TestCase):
         mail_sent = self.mailhost.messages[0]
         message = email.message_from_bytes(mail_sent)
 
-        self.assertTrue(len(message.get_payload()), 2)
-
-        attachment = message.get_payload()[1]
-        data = attachment.get_payload()
+        attachment = get_ics_attachment(message)
+        data = attachment.get_payload(decode=True).decode("utf-8")
 
         self.assertTrue(message.is_multipart())
         self.assertIn(

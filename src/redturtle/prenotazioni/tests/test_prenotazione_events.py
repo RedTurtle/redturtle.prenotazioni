@@ -10,6 +10,8 @@ from redturtle.prenotazioni.adapters.booker import IBooker
 from redturtle.prenotazioni.events import BookingReminderEvent
 from redturtle.prenotazioni.prenotazione_event import MovedPrenotazione
 from redturtle.prenotazioni.testing import REDTURTLE_PRENOTAZIONI_FUNCTIONAL_TESTING
+from redturtle.prenotazioni.tests.helpers import get_ics_attachment
+from redturtle.prenotazioni.tests.helpers import get_mail_body
 from zope.event import notify
 
 import email
@@ -102,7 +104,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         )
         self.assertIn(
             self.email_message,
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
     def test_email_send_on_confirm(self):
@@ -128,7 +130,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         )
         self.assertIn(
             self.email_message,
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
     def test_qrcode_attachment_in_email(self):
@@ -218,7 +220,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         )
         self.assertIn(
             self.email_message,
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
     def test_email_not_sent_on_submit_if_on_confirm_true_and_autoconfirm(self):
@@ -304,7 +306,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         )
         self.assertIn(
             self.email_message,
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
     def test_email_send_on_prenotazione_move_has_ical(self):
@@ -321,10 +323,8 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         mail_sent = self.mailhost.messages[0]
         message = email.message_from_bytes(mail_sent)
 
-        self.assertTrue(len(message.get_payload()), 2)
-
-        attachment = message.get_payload()[1]
-        data = attachment.get_payload()
+        attachment = get_ics_attachment(message)
+        data = attachment.get_payload(decode=True).decode("utf-8")
 
         self.assertTrue(message.is_multipart())
         self.assertEqual(attachment.get_filename(), "foo.ics")
@@ -349,7 +349,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
             )
         self.assertIn(f"UID:{booking.UID()}", data)
 
-    def test_email_send_on_submit_does_not_have_ical(self):
+    def test_email_send_on_submit_has_ical_request(self):
         self.folder_prenotazioni.notify_on_submit = True
         self.folder_prenotazioni.notify_on_submit_subject = self.email_subject
         self.folder_prenotazioni.notify_on_submit_message = self.email_message
@@ -362,7 +362,9 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         mail_sent = self.mailhost.messages[0]
         message = email.message_from_bytes(mail_sent)
 
-        self.assertTrue(len(message.get_payload()), 1)
+        self.assertIn(
+            b"METHOD:REQUEST", get_ics_attachment(message).get_payload(decode=True)
+        )
 
     def test_email_send_on_confirm_has_ical(self):
         self.folder_prenotazioni.notify_on_confirm = True
@@ -378,10 +380,8 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         mail_sent = self.mailhost.messages[0]
         message = email.message_from_bytes(mail_sent)
 
-        self.assertTrue(len(message.get_payload()), 2)
-
-        attachment = message.get_payload()[1]
-        data = attachment.get_payload()
+        attachment = get_ics_attachment(message)
+        data = attachment.get_payload(decode=True).decode("utf-8")
 
         self.assertTrue(message.is_multipart())
         self.assertEqual(attachment.get_filename(), "foo.ics")
@@ -406,7 +406,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
             )
         self.assertIn(f"UID:{booking.UID()}", data)
 
-    def test_email_send_on_refuse_does_not_have_ical(self):
+    def test_email_send_on_refuse_has_ical_cancel(self):
         self.folder_prenotazioni.notify_on_refuse = True
         self.folder_prenotazioni.notify_on_refuse_subject = self.email_subject
         self.folder_prenotazioni.notify_on_refuse_message = self.email_message
@@ -420,7 +420,9 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         mail_sent = self.mailhost.messages[0]
         message = email.message_from_bytes(mail_sent)
 
-        self.assertTrue(len(message.get_payload()), 1)
+        self.assertIn(
+            b"METHOD:CANCEL", get_ics_attachment(message).get_payload(decode=True)
+        )
 
     def test_email_is_sent_on_booking_reminder_event(self):
         self.assertFalse(self.mailhost.messages)

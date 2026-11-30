@@ -2,19 +2,22 @@
 """Email notification templates"""
 
 from email.charset import Charset
+from email.mime.application import MIMEApplication
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from io import BytesIO
 from plone import api
 from plone.app.event.base import default_timezone
-from plone.event.interfaces import IICalendar
 from plone.stringinterp.interfaces import IContextWrapper
 from plone.stringinterp.interfaces import IStringInterpolator
 from plone.stringinterp.interfaces import IStringSubstitution
 from Products.DCWorkflow.interfaces import IAfterTransitionEvent
 from redturtle.prenotazioni import _
 from redturtle.prenotazioni import logger
+from redturtle.prenotazioni.adapters.ical import construct_icalendar
+from redturtle.prenotazioni.adapters.ical import ITIP_CANCEL
+from redturtle.prenotazioni.adapters.ical import ITIP_REQUEST
 from redturtle.prenotazioni.content.prenotazione import IPrenotazione
 from redturtle.prenotazioni.interfaces import IBookingEmailMessage
 from redturtle.prenotazioni.interfaces import IBookingReminderEvent
@@ -95,6 +98,51 @@ class PrenotazioneEmailMessage:
         return msg
 
 
+def add_calendar_invite(message, booking, method, attendees):
+    """Add the booking to the email as a calendar invitation (RFC 6047).
+
+    Email clients (Zimbra/Carbonio, Outlook, Thunderbird, Gmail) treat the
+    email as an invitation, and add/update/remove the appointment in the
+    calendar, only if:
+
+    - there is a text/calendar part with ``method=REQUEST|CANCEL`` in the
+      Content-Type, in a multipart/alternative with the email body;
+    - the iCalendar has the same METHOD and an ATTENDEE.
+
+    The .ics is also attached, so it can still be downloaded.
+
+    The resulting structure is::
+
+        multipart/mixed
+        ├── multipart/alternative
+        │   ├── text/html (the email body)
+        │   └── text/calendar; method=...
+        ├── ... other attachments (e.g. qrcode)
+        └── application/ics (<id>.ics)
+    """
+    if not method:
+        return message
+    ical = construct_icalendar(
+        booking, [booking], method=method, attendees=attendees
+    ).to_ical()
+
+    invite = MIMEText(ical.decode("utf-8"), "calendar", "utf-8")
+    invite.set_param("method", method)
+
+    parts = message.get_payload()
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(parts[0])
+    alternative.attach(invite)
+
+    name = f"{booking.getId()}.ics"
+    attachment = MIMEApplication(ical, "ics", name=name)
+    attachment.add_header("Content-Disposition", "attachment", filename=name)
+
+    message.set_payload([alternative] + parts[1:] + [attachment])
+    message.add_header("Content-class", "urn:content-classes:calendarmessage")
+    return message
+
+
 class PrenotazioneEventMessageMixIn:
     @property
     def message(self, *args, **kwargs):
@@ -134,16 +182,22 @@ class PrenotazioneEventMessageMixIn:
             )
             message.attach(qrcodepart)
 
-        # ICAL
-        message.add_header("Content-class", "urn:content-classes:calendarmessage")
-        name = f"{self.prenotazione.getId()}.ics"
-        ical = getAdapter(object=self.prenotazione, interface=IICalendar)
-        icspart = MIMEText(ical.to_ical().decode("utf-8"), "calendar")
-        icspart.add_header("Filename", name)
-        icspart.add_header("Content-Disposition", f"attachment; filename={name}")
-        message.attach(icspart)
-
+        add_calendar_invite(
+            message=message,
+            booking=self.prenotazione,
+            method=self.ical_method,
+            attendees=self.ical_attendees,
+        )
         return message
+
+    @property
+    def ical_method(self):
+        """iTIP method of the calendar sent with this email, None to not send it"""
+        return ITIP_REQUEST
+
+    @property
+    def ical_attendees(self):
+        return [(self.prenotazione.email, self.prenotazione.title)]
 
 
 # BBB: nel caso la classe viene usata, con questo nome, da eventuali addon
@@ -235,7 +289,15 @@ class PrenotazioneAfterTransitionEmailMessage(PrenotazioneEmailMessage):
 class PrenotazioneAfterTransitionEmailICalMessage(
     PrenotazioneEventMessageMixIn, PrenotazioneAfterTransitionEmailMessage
 ):
-    pass
+    @property
+    def ical_method(self):
+        transition = getattr(self.event.transition, "id", None)
+        if transition in ("cancel", "refuse"):
+            # the booking will not take place: remove the appointment
+            # (if any, e.g. added with the submit email) from the citizen
+            # calendar
+            return ITIP_CANCEL
+        return ITIP_REQUEST
 
 
 @implementer(IBookingEmailMessage)
@@ -316,15 +378,20 @@ class PrenotazioneManagerEmailMessage(
         msg["From"] = mfrom
         msg["Bcc"] = bcc
 
-        # ical part
-        msg.add_header("Content-class", "urn:content-classes:calendarmessage")
-        name = f"{self.prenotazione.getId()}.ics"
-        ical = getAdapter(object=self.prenotazione, interface=IICalendar)
-        icspart = MIMEText(ical.to_ical().decode("utf-8"), "calendar")
-        icspart.add_header("Filename", name)
-        icspart.add_header("Content-Disposition", f"attachment; filename={name}")
-        msg.attach(icspart)
+        add_calendar_invite(
+            message=msg,
+            booking=self.prenotazione,
+            method=self.ical_method,
+            attendees=self.ical_attendees,
+        )
         return msg
+
+    @property
+    def ical_attendees(self):
+        return [
+            (email, None)
+            for email in getattr(self.prenotazione, "email_responsabile", [])
+        ]
 
     @property
     def message_subject(self) -> str:
@@ -401,27 +468,9 @@ class PrenotazioneCanceledManagerEmailMessage(PrenotazioneManagerEmailMessage):
         return f"{booking_canceled} [{booking_type}] {date} {booking_code}"
 
     @property
-    def message(self) -> MIMEMultipart:
-        """
-        customized to send Bcc instead To
-        """
-        mfrom = self.message_from
-        bcc = ", ".join(getattr(self.prenotazione, "email_responsabile", []))
-
-        if not mfrom:
-            logger.error(
-                self.error_msg.format(message="Email from address is not configured")
-            )
-            return None
-
-        msg = MIMEMultipart()
-
-        msg.attach(self.message_text)
-        msg["Subject"] = self.message_subject
-        msg["From"] = mfrom
-        msg["Bcc"] = bcc
-
-        return msg
+    def ical_method(self):
+        # remove the appointment from the managers calendar
+        return ITIP_CANCEL
 
 
 @implementer(IBookingEmailMessage)

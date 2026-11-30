@@ -2,6 +2,7 @@
 from Acquisition import aq_inner
 from plone import api
 from plone.app.event.base import default_timezone
+from plone.app.event.ical.exporter import add_to_zones_map
 from plone.app.event.ical.exporter import ICalendarEventComponent
 from plone.app.event.ical.exporter import PRODID
 from plone.app.event.ical.exporter import VERSION
@@ -17,9 +18,55 @@ from zope.component import getUtility
 from zope.interface import implementer
 
 import icalendar
+import time
+
+ITIP_REQUEST = "REQUEST"
+ITIP_CANCEL = "CANCEL"
 
 
-def construct_icalendar(context, bookings):
+def ical_sequence(booking):
+    """SEQUENCE value for the iTIP messages about this booking.
+
+    Calendar clients apply an update (moved / cancelled booking) for an UID
+    they already have only if its SEQUENCE is greater than the stored one.
+    Instead of storing a counter we use the seconds elapsed since the booking
+    creation: it always grows from one email to the next one, it doesn't need
+    any write on the booking and it stays a small integer.
+    """
+    created = booking.created()
+    if not created:
+        return 0
+    return max(0, int(time.time() - created.timeTime()))
+
+
+def add_vtimezones(cal, tzmap):
+    """Add the VTIMEZONE components needed by the TZIDs used in the events.
+
+    Same code of plone.app.event.ical.exporter.construct_icalendar, that we
+    can't reuse because it only handles IEvent objects. Without a VTIMEZONE
+    a DTSTART;TZID=... is not valid (RFC 5545) and strict clients
+    (Zimbra/Carbonio, Outlook) can discard the event.
+    """
+    for tzid, transitions in tzmap.items():
+        cal_tz = icalendar.Timezone()
+        cal_tz.add("tzid", tzid)
+        cal_tz.add("x-lic-location", tzid)
+
+        for transition, tzinfo in transitions.items():
+            if tzinfo["dst"]:
+                cal_tz_sub = icalendar.TimezoneDaylight()
+            else:
+                cal_tz_sub = icalendar.TimezoneStandard()
+
+            cal_tz_sub.add("tzname", tzinfo["name"])
+            cal_tz_sub.add("dtstart", transition)
+            cal_tz_sub.add("tzoffsetfrom", tzinfo["tzoffsetfrom"])
+            cal_tz_sub.add("tzoffsetto", tzinfo["tzoffsetto"])
+            cal_tz.add_component(cal_tz_sub)
+        cal.add_component(cal_tz)
+
+
+def construct_icalendar(context, bookings, method=None, attendees=None):
     """Returns an icalendar.Calendar object.
 
     :param context: A content object, which is used for calendar details like
@@ -28,19 +75,50 @@ def construct_icalendar(context, bookings):
 
     :param bookings: The list of bookings objects, which are included in this
                    calendar.
+
+    :param method: optional iTIP method (ITIP_REQUEST or ITIP_CANCEL). When
+                   set, the calendar is an invitation (RFC 5546) and not a
+                   simple event to import: email clients will add, update or
+                   remove the appointment in the recipient calendar.
+
+    :param attendees: list of (email, common name) of the invitation
+                      recipients. Mandatory for a valid iTIP REQUEST/CANCEL.
     """
     cal = icalendar.Calendar()
     cal.add("prodid", PRODID)
     cal.add("version", VERSION)
+    if method:
+        cal.add("method", method)
 
     cal_tz = default_timezone(context)
     if cal_tz:
         cal.add("x-wr-timezone", cal_tz)
 
+    tzmap = {}
     if not getattr(bookings, "__getitem__", False):
         bookings = [bookings]
     for booking in bookings:
-        cal.add_component(IICalendarEventComponent(booking).to_ical())
+        for dt in (booking.booking_date, booking.booking_expiration_date):
+            tzid = getattr(getattr(dt, "tzinfo", None), "zone", None)
+            if tzid:
+                tzmap = add_to_zones_map(tzmap, tzid, dt)
+
+        vevent = IICalendarEventComponent(booking).to_ical()
+        if method:
+            vevent.add("sequence", ical_sequence(booking))
+            vevent.add("status", "CANCELLED" if method == ITIP_CANCEL else "CONFIRMED")
+            for email, name in attendees or []:
+                parameters = {
+                    "ROLE": "REQ-PARTICIPANT",
+                    "PARTSTAT": "NEEDS-ACTION",
+                    "RSVP": "FALSE",
+                }
+                if name:
+                    parameters["CN"] = name
+                vevent.add("attendee", f"MAILTO:{email}", parameters=parameters)
+        cal.add_component(vevent)
+
+    add_vtimezones(cal, tzmap)
     return cal
 
 

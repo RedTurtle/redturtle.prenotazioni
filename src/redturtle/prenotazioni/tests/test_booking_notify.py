@@ -19,6 +19,7 @@ from redturtle.prenotazioni.interfaces import IRedturtlePrenotazioniLayer
 from redturtle.prenotazioni.testing import (
     REDTURTLE_PRENOTAZIONI_API_INTEGRATION_TESTING,
 )
+from redturtle.prenotazioni.tests.helpers import get_mail_body
 from unittest.mock import MagicMock
 from unittest.mock import patch
 from zope.component import getGlobalSiteManager
@@ -194,7 +195,7 @@ class TestBookingNotify(unittest.TestCase):
         )
         self.assertIn(
             self.email_message,
-            mail.get_payload()[0].get_payload(),
+            get_mail_body(mail),
         )
 
 
