@@ -5,7 +5,12 @@ Changelog
 2.9.2 (unreleased)
 ------------------
 
-- Nothing changed yet.
+- Send booking notifications as iTIP/iMIP calendar invitations (REQUEST and
+  CANCEL), so that mail clients can add them to the calendar.
+  [lucabel]
+- Add "Send calendar invitation" option to booking folders, disabled by
+  default: when off, the plain .ics attachment is kept.
+  [TheSaintSimon]
 
 
 2.9.1 (2026-10-28)
