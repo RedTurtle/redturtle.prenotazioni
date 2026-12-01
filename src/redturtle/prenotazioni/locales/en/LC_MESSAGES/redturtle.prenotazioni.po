@@ -2022,6 +2022,16 @@ msgstr ""
 msgid "select-option"
 msgstr ""
 
+#. Default: "Send the booking as a calendar invitation (iMIP) instead of a plain .ics attachment, so that mail clients can add it to the calendar."
+#: ../behaviors/booking_folder/notifications/email/__init__.py:314
+msgid "send_calendar_invite_help"
+msgstr ""
+
+#. Default: "Send calendar invitation"
+#: ../behaviors/booking_folder/notifications/email/__init__.py:312
+msgid "send_calendar_invite_label"
+msgstr ""
+
 #. Default: "AppIO service code related to the current booking type"
 #: ../behaviors/booking_folder/notifications/appio/__init__.py:338
 msgid "service_code_help"

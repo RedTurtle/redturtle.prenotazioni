@@ -101,6 +101,7 @@ class TestEmailCalendarInvite(unittest.TestCase):
             data["morning_start"] = "0700"
             data["morning_end"] = "1000"
         self.folder_prenotazioni.week_table = week_table
+        self.folder_prenotazioni.send_calendar_invite = True
 
         self.tomorrow_8_0 = self.dt_local_to_utc(
             datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)

@@ -350,6 +350,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         self.assertIn(f"UID:{booking.UID()}", data)
 
     def test_email_send_on_submit_has_ical_request(self):
+        self.folder_prenotazioni.send_calendar_invite = True
         self.folder_prenotazioni.notify_on_submit = True
         self.folder_prenotazioni.notify_on_submit_subject = self.email_subject
         self.folder_prenotazioni.notify_on_submit_message = self.email_message
@@ -407,6 +408,7 @@ class TestSPrenotazioneEvents(unittest.TestCase):
         self.assertIn(f"UID:{booking.UID()}", data)
 
     def test_email_send_on_refuse_has_ical_cancel(self):
+        self.folder_prenotazioni.send_calendar_invite = True
         self.folder_prenotazioni.notify_on_refuse = True
         self.folder_prenotazioni.notify_on_refuse_subject = self.email_subject
         self.folder_prenotazioni.notify_on_refuse_message = self.email_message

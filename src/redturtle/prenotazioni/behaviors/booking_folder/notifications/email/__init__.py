@@ -308,6 +308,17 @@ class INotificationEmail(model.Schema):
         default=False,
         required=False,
     )
+    send_calendar_invite = schema.Bool(
+        title=_("send_calendar_invite_label", default="Send calendar invitation"),
+        description=_(
+            "send_calendar_invite_help",
+            default="Send the booking as a calendar invitation (iMIP) instead of "
+            "a plain .ics attachment, so that mail clients can add it to the "
+            "calendar.",
+        ),
+        default=False,
+        required=False,
+    )
 
     model.fieldset(
         "email_notifications",
@@ -335,6 +346,7 @@ class INotificationEmail(model.Schema):
             "notify_as_reminder_subject",
             "notify_as_reminder_message",
             "attach_qrcode",
+            "send_calendar_invite",
         ],
     )
 

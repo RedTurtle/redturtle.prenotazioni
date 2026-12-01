@@ -9,6 +9,7 @@ from email.mime.text import MIMEText
 from io import BytesIO
 from plone import api
 from plone.app.event.base import default_timezone
+from plone.event.interfaces import IICalendar
 from plone.stringinterp.interfaces import IContextWrapper
 from plone.stringinterp.interfaces import IStringInterpolator
 from plone.stringinterp.interfaces import IStringSubstitution
@@ -143,6 +144,18 @@ def add_calendar_invite(message, booking, method, attendees):
     return message
 
 
+def add_ics_attachment(message, booking):
+    """Attach the booking as a plain .ics file (no calendar invitation)"""
+    message.add_header("Content-class", "urn:content-classes:calendarmessage")
+    name = f"{booking.getId()}.ics"
+    ical = getAdapter(object=booking, interface=IICalendar)
+    icspart = MIMEText(ical.to_ical().decode("utf-8"), "calendar")
+    icspart.add_header("Filename", name)
+    icspart.add_header("Content-Disposition", f"attachment; filename={name}")
+    message.attach(icspart)
+    return message
+
+
 class PrenotazioneEventMessageMixIn:
     @property
     def message(self, *args, **kwargs):
@@ -182,12 +195,15 @@ class PrenotazioneEventMessageMixIn:
             )
             message.attach(qrcodepart)
 
-        add_calendar_invite(
-            message=message,
-            booking=self.prenotazione,
-            method=self.ical_method,
-            attendees=self.ical_attendees,
-        )
+        if getattr(self.prenotazioni_folder, "send_calendar_invite", False):
+            add_calendar_invite(
+                message=message,
+                booking=self.prenotazione,
+                method=self.ical_method,
+                attendees=self.ical_attendees,
+            )
+        else:
+            add_ics_attachment(message, self.prenotazione)
         return message
 
     @property
@@ -378,12 +394,15 @@ class PrenotazioneManagerEmailMessage(
         msg["From"] = mfrom
         msg["Bcc"] = bcc
 
-        add_calendar_invite(
-            message=msg,
-            booking=self.prenotazione,
-            method=self.ical_method,
-            attendees=self.ical_attendees,
-        )
+        if getattr(self.prenotazioni_folder, "send_calendar_invite", False):
+            add_calendar_invite(
+                message=msg,
+                booking=self.prenotazione,
+                method=self.ical_method,
+                attendees=self.ical_attendees,
+            )
+        elif self.ical_method != ITIP_CANCEL:
+            add_ics_attachment(msg, self.prenotazione)
         return msg
 
     @property
