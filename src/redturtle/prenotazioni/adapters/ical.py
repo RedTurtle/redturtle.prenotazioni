@@ -22,6 +22,7 @@ import time
 
 ITIP_REQUEST = "REQUEST"
 ITIP_CANCEL = "CANCEL"
+ITIP_PUBLISH = "PUBLISH"
 
 
 def ical_sequence(booking):
@@ -107,6 +108,8 @@ def construct_icalendar(context, bookings, method=None, attendees=None):
         if method:
             vevent.add("sequence", ical_sequence(booking))
             vevent.add("status", "CANCELLED" if method == ITIP_CANCEL else "CONFIRMED")
+            if method == ITIP_PUBLISH:
+                attendees = []
             for email, name in attendees or []:
                 parameters = {
                     "ROLE": "REQ-PARTICIPANT",

@@ -18,7 +18,7 @@ from redturtle.prenotazioni import _
 from redturtle.prenotazioni import logger
 from redturtle.prenotazioni.adapters.ical import construct_icalendar
 from redturtle.prenotazioni.adapters.ical import ITIP_CANCEL
-from redturtle.prenotazioni.adapters.ical import ITIP_REQUEST
+from redturtle.prenotazioni.adapters.ical import ITIP_PUBLISH
 from redturtle.prenotazioni.content.prenotazione import IPrenotazione
 from redturtle.prenotazioni.interfaces import IBookingEmailMessage
 from redturtle.prenotazioni.interfaces import IBookingReminderEvent
@@ -209,7 +209,7 @@ class PrenotazioneEventMessageMixIn:
     @property
     def ical_method(self):
         """iTIP method of the calendar sent with this email, None to not send it"""
-        return ITIP_REQUEST
+        return ITIP_PUBLISH
 
     @property
     def ical_attendees(self):
@@ -313,7 +313,7 @@ class PrenotazioneAfterTransitionEmailICalMessage(
             # (if any, e.g. added with the submit email) from the citizen
             # calendar
             return ITIP_CANCEL
-        return ITIP_REQUEST
+        return ITIP_PUBLISH
 
 
 @implementer(IBookingEmailMessage)
