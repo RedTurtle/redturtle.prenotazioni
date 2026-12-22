@@ -208,9 +208,11 @@ class PrenotazioneEventMessageMixIn:
 
     @property
     def send_calendar_invite(self):
-        return api.portal.get_registry_record(
-            "redturtle.prenotazioni.send_calendar_invite", default=False
-        )
+        return os.environ.get("PRENOTAZIONI_SEND_CALENDAR_INVITE") in {
+            "True",
+            "true",
+            "1",
+        }
 
     @property
     def ical_method(self):

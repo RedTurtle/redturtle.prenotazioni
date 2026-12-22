@@ -13,17 +13,17 @@ from freezegun import freeze_time
 from plone import api
 from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID
-from plone.registry import field
-from plone.registry import Record
 from redturtle.prenotazioni.adapters.booker import IBooker
 from redturtle.prenotazioni.adapters.ical import construct_icalendar
 from redturtle.prenotazioni.adapters.ical import ITIP_REQUEST
 from redturtle.prenotazioni.prenotazione_event import MovedPrenotazione
 from redturtle.prenotazioni.testing import REDTURTLE_PRENOTAZIONI_FUNCTIONAL_TESTING
+from unittest import mock
 from zope.event import notify
 
 import email
 import icalendar
+import os
 import pytz
 import unittest
 
@@ -103,9 +103,9 @@ class TestEmailCalendarInvite(unittest.TestCase):
             data["morning_start"] = "0700"
             data["morning_end"] = "1000"
         self.folder_prenotazioni.week_table = week_table
-        api.portal.get_tool("portal_registry").records[
-            "redturtle.prenotazioni.send_calendar_invite"
-        ] = Record(field.Bool(), True)
+        env = mock.patch.dict(os.environ, {"PRENOTAZIONI_SEND_CALENDAR_INVITE": "True"})
+        env.start()
+        self.addCleanup(env.stop)
 
         self.tomorrow_8_0 = self.dt_local_to_utc(
             datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
@@ -232,10 +232,8 @@ class TestEmailCalendarInvite(unittest.TestCase):
         notify(BookingReminderEvent(self.create_booking()))
         self.assertEqual(get_invite(self.last_message()), (None, None))
 
-    def test_without_registry_record_the_ics_is_a_plain_attachment(self):
-        del api.portal.get_tool("portal_registry").records[
-            "redturtle.prenotazioni.send_calendar_invite"
-        ]
+    def test_without_env_var_the_ics_is_a_plain_attachment(self):
+        del os.environ["PRENOTAZIONI_SEND_CALENDAR_INVITE"]
         self.enable("submit")
         self.folder_prenotazioni.email_responsabile = ["admin@test.com"]
         self.create_booking()

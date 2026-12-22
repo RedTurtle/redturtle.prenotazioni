@@ -6,17 +6,17 @@ from freezegun import freeze_time
 from plone import api
 from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID
-from plone.registry import field
-from plone.registry import Record
 from redturtle.prenotazioni.adapters.booker import IBooker
 from redturtle.prenotazioni.events import BookingReminderEvent
 from redturtle.prenotazioni.prenotazione_event import MovedPrenotazione
 from redturtle.prenotazioni.testing import REDTURTLE_PRENOTAZIONI_FUNCTIONAL_TESTING
 from redturtle.prenotazioni.tests.helpers import get_ics_attachment
 from redturtle.prenotazioni.tests.helpers import get_mail_body
+from unittest import mock
 from zope.event import notify
 
 import email
+import os
 import pytz
 import unittest
 
@@ -351,10 +351,8 @@ class TestSPrenotazioneEvents(unittest.TestCase):
             )
         self.assertIn(f"UID:{booking.UID()}", data)
 
+    @mock.patch.dict(os.environ, {"PRENOTAZIONI_SEND_CALENDAR_INVITE": "True"})
     def test_email_send_on_submit_has_ical_request(self):
-        api.portal.get_tool("portal_registry").records[
-            "redturtle.prenotazioni.send_calendar_invite"
-        ] = Record(field.Bool(), True)
         self.folder_prenotazioni.notify_on_submit = True
         self.folder_prenotazioni.notify_on_submit_subject = self.email_subject
         self.folder_prenotazioni.notify_on_submit_message = self.email_message
@@ -411,10 +409,8 @@ class TestSPrenotazioneEvents(unittest.TestCase):
             )
         self.assertIn(f"UID:{booking.UID()}", data)
 
+    @mock.patch.dict(os.environ, {"PRENOTAZIONI_SEND_CALENDAR_INVITE": "True"})
     def test_email_send_on_refuse_has_ical_cancel(self):
-        api.portal.get_tool("portal_registry").records[
-            "redturtle.prenotazioni.send_calendar_invite"
-        ] = Record(field.Bool(), True)
         self.folder_prenotazioni.notify_on_refuse = True
         self.folder_prenotazioni.notify_on_refuse_subject = self.email_subject
         self.folder_prenotazioni.notify_on_refuse_message = self.email_message

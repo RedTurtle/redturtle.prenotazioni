@@ -253,18 +253,15 @@ The emails involved are:
 
 Reminders are never sent as invitations.
 
-Invitations are disabled by default and apply to the whole site. To enable them, add
-this record to the registry profile of your policy package::
+Invitations are disabled by default. To enable them for the whole instance, set the
+environment variable `PRENOTAZIONI_SEND_CALENDAR_INVITE` to `True`, `true` or `1`::
 
-    <record name="redturtle.prenotazioni.send_calendar_invite">
-      <field type="plone.registry.field.Bool">
-        <title>Send calendar invitations</title>
-      </field>
-      <value>True</value>
-    </record>
+    [instance]
+    environment-vars =
+        PRENOTAZIONI_SEND_CALENDAR_INVITE True
 
-This package does not declare the record on purpose: re-importing its registry profile
-would reset the value to ``False``. If the record is missing, invitations are disabled.
+If the variable is missing or has any other value, invitations are disabled. A restart
+is needed after changing it.
 
 
 Vacations
