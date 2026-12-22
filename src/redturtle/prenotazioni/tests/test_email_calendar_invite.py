@@ -13,6 +13,8 @@ from freezegun import freeze_time
 from plone import api
 from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID
+from plone.registry import field
+from plone.registry import Record
 from redturtle.prenotazioni.adapters.booker import IBooker
 from redturtle.prenotazioni.adapters.ical import construct_icalendar
 from redturtle.prenotazioni.adapters.ical import ITIP_REQUEST
@@ -101,7 +103,9 @@ class TestEmailCalendarInvite(unittest.TestCase):
             data["morning_start"] = "0700"
             data["morning_end"] = "1000"
         self.folder_prenotazioni.week_table = week_table
-        self.folder_prenotazioni.send_calendar_invite = True
+        api.portal.get_tool("portal_registry").records[
+            "redturtle.prenotazioni.send_calendar_invite"
+        ] = Record(field.Bool(), True)
 
         self.tomorrow_8_0 = self.dt_local_to_utc(
             datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)

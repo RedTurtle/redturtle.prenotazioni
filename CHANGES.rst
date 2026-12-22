@@ -8,8 +8,8 @@ Changelog
 - Send booking notifications as iTIP/iMIP calendar invitations (REQUEST and
   CANCEL), so that mail clients can add them to the calendar.
   [lucabel]
-- Add "Send calendar invitation" option to booking folders, disabled by
-  default: when off, the plain .ics attachment is kept.
+- Calendar invitations are disabled by default: to enable them, add the
+  boolean registry record redturtle.prenotazioni.send_calendar_invite.
   [TheSaintSimon]
 
 

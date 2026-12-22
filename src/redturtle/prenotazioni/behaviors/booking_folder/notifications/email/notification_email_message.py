@@ -195,7 +195,7 @@ class PrenotazioneEventMessageMixIn:
             )
             message.attach(qrcodepart)
 
-        if getattr(self.prenotazioni_folder, "send_calendar_invite", False):
+        if self.send_calendar_invite:
             add_calendar_invite(
                 message=message,
                 booking=self.prenotazione,
@@ -205,6 +205,12 @@ class PrenotazioneEventMessageMixIn:
         else:
             add_ics_attachment(message, self.prenotazione)
         return message
+
+    @property
+    def send_calendar_invite(self):
+        return api.portal.get_registry_record(
+            "redturtle.prenotazioni.send_calendar_invite", default=False
+        )
 
     @property
     def ical_method(self):
@@ -394,7 +400,7 @@ class PrenotazioneManagerEmailMessage(
         msg["From"] = mfrom
         msg["Bcc"] = bcc
 
-        if getattr(self.prenotazioni_folder, "send_calendar_invite", False):
+        if self.send_calendar_invite:
             add_calendar_invite(
                 message=msg,
                 booking=self.prenotazione,
