@@ -66,3 +66,24 @@ def enable_prenotazione_type_time_range_behavior(portal):
 
     # Ensure tests see updated schema/behaviors immediately.
     notify(SchemaInvalidatedEvent("PrenotazioneType"))
+
+
+def get_mail_body(message):
+    """Return the text of the html body of a booking notification email.
+
+    Don't rely on the position of the parts: when the email is a calendar
+    invitation the body is inside a multipart/alternative.
+    """
+    for part in message.walk():
+        if part.get_content_type() == "text/html":
+            return part.get_payload(decode=True).decode("utf-8")
+    return None
+
+
+def get_ics_attachment(message):
+    """Return the .ics attachment part of a booking notification email"""
+    for part in message.walk():
+        filename = part.get_filename()
+        if filename and filename.endswith(".ics"):
+            return part
+    return None

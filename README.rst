@@ -238,6 +238,32 @@ And here the `send` method must be implementend::
                 custom_send_function(message, phone)
 
 
+Calendar invitations
+~~~~~~~~~~~~~~~~~~~~
+
+By default the booking emails have a plain ``.ics`` file attached. They can be sent
+as calendar invitations (iTIP/iMIP) instead, so that the mail clients supporting them
+can add, update and remove the appointment in the calendar.
+
+The emails involved are:
+
+* to the booker: booking created, confirmed or moved (``REQUEST``, the appointment is
+  added or updated), booking refused or canceled (``CANCEL``, the appointment is removed)
+* to the managers: booking created (``REQUEST``) or canceled (``CANCEL``)
+
+Reminders are never sent as invitations.
+
+Invitations are disabled by default. To enable them for the whole instance, set the
+environment variable `PRENOTAZIONI_SEND_CALENDAR_INVITE` to `True`, `true` or `1`::
+
+    [instance]
+    environment-vars =
+        PRENOTAZIONI_SEND_CALENDAR_INVITE True
+
+If the variable is missing or has any other value, invitations are disabled. A restart
+is needed after changing it.
+
+
 Vacations
 ---------
 
