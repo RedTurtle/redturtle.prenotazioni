@@ -2,7 +2,7 @@
 """The booking emails must be calendar invitations (iTIP, RFC 5546/6047).
 
 Without METHOD/ATTENDEE and a text/calendar part with ``method=...`` in the
-Content-Type, strict clients (Zimbra/Carbonio, Outlook, Thunderbird) show the
+Content-Type, strict clients (Outlook, Thunderbird) show the
 .ics as a simple attachment instead of adding the appointment to the calendar.
 """
 
@@ -231,6 +231,21 @@ class TestEmailCalendarInvite(unittest.TestCase):
 
         notify(BookingReminderEvent(self.create_booking()))
         self.assertEqual(get_invite(self.last_message()), (None, None))
+
+    def test_without_registry_record_the_ics_is_a_plain_attachment(self):
+        del api.portal.get_tool("portal_registry").records[
+            "redturtle.prenotazioni.send_calendar_invite"
+        ]
+        self.enable("submit")
+        self.folder_prenotazioni.email_responsabile = ["admin@test.com"]
+        self.create_booking()
+
+        self.assertEqual(len(self.mailhost.messages), 2)
+        for data in self.mailhost.messages:
+            message = email.message_from_bytes(data)
+            self.assertEqual(get_invite(message), (None, None))
+            attachment = get_ics_attachment(message)
+            self.assertNotIn(b"METHOD:", attachment.get_payload(decode=True))
 
     # --- email to the managers ---
 

@@ -45,7 +45,7 @@ def add_vtimezones(cal, tzmap):
     Same code of plone.app.event.ical.exporter.construct_icalendar, that we
     can't reuse because it only handles IEvent objects. Without a VTIMEZONE
     a DTSTART;TZID=... is not valid (RFC 5545) and strict clients
-    (Zimbra/Carbonio, Outlook) can discard the event.
+    (e.g. Outlook) can discard the event.
     """
     for tzid, transitions in tzmap.items():
         cal_tz = icalendar.Timezone()

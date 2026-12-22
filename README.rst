@@ -238,6 +238,35 @@ And here the `send` method must be implementend::
                 custom_send_function(message, phone)
 
 
+Calendar invitations
+~~~~~~~~~~~~~~~~~~~~
+
+By default the booking emails have a plain ``.ics`` file attached. They can be sent
+as calendar invitations (iTIP/iMIP) instead, so that the mail clients supporting them
+can add, update and remove the appointment in the calendar.
+
+The emails involved are:
+
+* to the booker: booking created, confirmed or moved (``REQUEST``, the appointment is
+  added or updated), booking refused or canceled (``CANCEL``, the appointment is removed)
+* to the managers: booking created (``REQUEST``) or canceled (``CANCEL``)
+
+Reminders are never sent as invitations.
+
+Invitations are disabled by default and apply to the whole site. To enable them, add
+this record to the registry profile of your policy package::
+
+    <record name="redturtle.prenotazioni.send_calendar_invite">
+      <field type="plone.registry.field.Bool">
+        <title>Send calendar invitations</title>
+      </field>
+      <value>True</value>
+    </record>
+
+This package does not declare the record on purpose: re-importing its registry profile
+would reset the value to ``False``. If the record is missing, invitations are disabled.
+
+
 Vacations
 ---------
 

@@ -102,7 +102,7 @@ class PrenotazioneEmailMessage:
 def add_calendar_invite(message, booking, method, attendees):
     """Add the booking to the email as a calendar invitation (RFC 6047).
 
-    Email clients (Zimbra/Carbonio, Outlook, Thunderbird, Gmail) treat the
+    Email clients (Outlook, Thunderbird, Gmail) treat the
     email as an invitation, and add/update/remove the appointment in the
     calendar, only if:
 
